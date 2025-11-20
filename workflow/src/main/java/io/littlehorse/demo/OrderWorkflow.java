@@ -2,6 +2,7 @@ package io.littlehorse.demo;
 
 import io.littlehorse.quarkus.workflow.LHWorkflow;
 import io.littlehorse.sdk.common.proto.Comparator;
+import io.littlehorse.sdk.wfsdk.LHFormatString;
 import io.littlehorse.sdk.wfsdk.UserTaskOutput;
 import io.littlehorse.sdk.wfsdk.WfRunVariable;
 import io.littlehorse.sdk.wfsdk.WorkflowThread;
@@ -49,12 +50,19 @@ public class OrderWorkflow {
     private void creditCheck(WorkflowThread wf) {
         creditScore.assign(wf.execute("fetch-credit-score", email));
 
+        WfRunVariable comments = wf.declareStr("comments");
+
         wf.doIf(creditScore.isLessThan(500.0), ifBody -> {
-            UserTaskOutput result = ifBody.assignUserTask("verify-credit-check", null, "billing-admins");
+            UserTaskOutput result = ifBody.assignUserTask("verify-credit-check", null, "billing-admins")
+                    .withNotes(wf.format("User {0} wants to buy item {1} with credit score {2}", email, item, creditScore));
 
             ifBody.doIf(ifBody.condition(false, Comparator.EQUALS, result.jsonPath("$.isApproved")), subIfBody -> {
                 status.assign("REJECTED");
-                subIfBody.execute("send-email", email, "Your Order", "Your order was unfortunately rejected due to credit.");
+
+                comments.assign(result.jsonPath("$.comments"));
+
+                LHFormatString emailContent = subIfBody.format("Your ordre was rejected: {0}", comments);
+                subIfBody.execute("send-email", email, "Your Order", emailContent);
                 subIfBody.fail("insufficient-credit", "User does not have sufficient credit");
             });     
         });

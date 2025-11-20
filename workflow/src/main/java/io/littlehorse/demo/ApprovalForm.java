@@ -12,4 +12,11 @@ public class ApprovalForm {
             displayName = "Approved?",
             description = "Reply 'true' if this credit check is approved.")
     public boolean isApproved;
+
+    @UserTaskField(
+        displayName = "Comments",
+        description = "Please explain why if rejected.",
+        required = false
+    )
+    public String comments;
 }
